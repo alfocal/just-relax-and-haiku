@@ -97,6 +97,9 @@ class ValidationTest(GeneratorTestCase):
     def test_a_verse_without_text_is_not_a_verse(self) -> None:
         self.assert_rejected("2026/invierno/ana/hueco.txt", ["uno", "  ", "tres"], "tres versos", "en blanco")
 
+    def test_invisible_characters_are_not_text(self) -> None:
+        self.assert_rejected("2026/invierno/ana/invisible.txt", ["uno", "\u200b\u2060", "tres"], "tres versos", "en blanco")
+
     def test_an_empty_file_is_not_a_haiku(self) -> None:
         self.assert_rejected("2026/invierno/ana/vacio.txt", "\n\n", "tres versos", "vacío")
 
@@ -258,6 +261,29 @@ class ArrivalOrderTest(GeneratorTestCase):
         self.git("merge", "-q", "--no-ff", "-m", "fusiona", "propuesta")
 
         self.assertEqual(self.last_verses(), ["propuesto", "directo", "inicio"])
+
+    def test_a_pull_that_ends_in_a_merge_keeps_the_order_of_what_it_brings(self) -> None:
+        self.leave("inicio", last="inicio")
+        self.git("switch", "-q", "-c", "publicado")
+        self.leave("m", author="ana", last="primero")
+        self.leave("a", author="leo", last="segundo")
+        self.leave("m", author="zoe", last="tercero")
+        self.git("switch", "-q", "main")
+        (self.root / "README.md").write_text("Un cambio local\n", encoding="utf-8")
+        self.commit()
+        self.git("merge", "-q", "--no-ff", "-m", "trae lo publicado", "publicado")
+
+        self.assertEqual(self.last_verses(), ["tercero", "segundo", "primero", "inicio"])
+
+    def test_a_new_haiku_does_not_take_the_place_of_a_similar_one_withdrawn_with_it(self) -> None:
+        self.write("2026/invierno/ana/viejo.txt", [*FROST[:2], "retirado"])
+        self.commit()
+        self.leave("medio", last="medio")
+        self.git("rm", "-q", "haikus/2026/invierno/ana/viejo.txt")
+        self.write("2026/invierno/zoe/nuevo.txt", [*FROST[:2], "nuevo"])
+        self.commit()
+
+        self.assertEqual(self.last_verses(), ["nuevo", "medio"])
 
     def test_a_haiku_still_without_commit_goes_first(self) -> None:
         for last in ("una errata", "otra errata", "corregido"):

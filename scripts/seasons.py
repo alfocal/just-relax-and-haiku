@@ -48,11 +48,11 @@ class Season(NamedTuple):
         return cls(today.year, started[-1]) if started else cls(today.year - 1, len(CUTS) - 1)
 
     @classmethod
-    def from_folders(cls, year: str, season: str) -> Season | None:
-        """The season of `<year>/<season>`, or None if there is no such season."""
-        if not re.fullmatch("[1-9][0-9]{3}", year) or season not in _ORDER:
+    def from_folders(cls, year: str, folder: str) -> Season | None:
+        """The season of `<year>/<folder>`, or None if there is no such season."""
+        if not re.fullmatch("[1-9][0-9]{3}", year) or folder not in _ORDER:
             return None
-        return cls(int(year), _ORDER.index(season))
+        return cls(int(year), _ORDER.index(folder))
 
     @property
     def folder(self) -> str:

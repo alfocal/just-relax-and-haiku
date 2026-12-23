@@ -8,6 +8,7 @@ import json
 import math
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,13 +36,19 @@ class InvalidHaiku(Exception):
 def read_season(year: str, folder: str, current: Season) -> Season:
     season = Season.from_folders(year, folder)
     if season is None:
+        folders = [cut.season for cut in CUTS]
         raise InvalidHaiku(
             f"«{year}/{folder}» no es ninguna estación. La carpeta es un año de cuatro cifras "
-            "y, dentro, primavera, verano, otono o invierno."
+            f"y, dentro, {', '.join(folders[:-1])} o {folders[-1]}."
         )
     if season > current:
         raise InvalidHaiku(f"«{season.name}» todavía no ha empezado.")
     return season
+
+
+def has_text(line: str) -> bool:
+    """Whether there is something to read, beyond spaces and invisible characters."""
+    return any(not char.isspace() and unicodedata.category(char) not in ("Cc", "Cf") for char in line)
 
 
 def read_verses(path: Path) -> list[str]:
@@ -51,30 +58,29 @@ def read_verses(path: Path) -> list[str]:
         lines = path.read_text(encoding="utf-8-sig").split("\n")
     except UnicodeDecodeError:
         raise InvalidHaiku("El archivo no está en UTF-8. Guárdalo con esa codificación.") from None
-    while lines and not lines[0].strip():
+    while lines and not has_text(lines[0]):
         lines.pop(0)
-    while lines and not lines[-1].strip():
+    while lines and not has_text(lines[-1]):
         lines.pop()
-    if len(lines) == 3 and all(line.strip() for line in lines):
+    if len(lines) == 3 and all(map(has_text, lines)):
         return lines
     if not lines:
         found = "está vacío"
-    elif all(line.strip() for line in lines):
+    elif all(map(has_text, lines)):
         found = f"tiene {len(lines)}"
     else:
         found = "tiene líneas en blanco entre ellos"
     raise InvalidHaiku(f"Un haiku son tres versos con texto, uno por línea, y este archivo {found}.")
 
 
-def arrivals(root: Path) -> dict[str, int]:
-    """Position in the history of the commit that brought each haiku, from the oldest up.
+def positions(root: Path, *options: str) -> dict[str, int]:
+    """Position in the history of the commit that added each haiku, from the oldest up.
 
-    It walks the main branch once, so a Pull Request counts when it is merged. `git log
-    --follow` on each file would not do: it takes a haiku that resembles an older one for
-    a copy of it and answers with the older date.
+    A single pass follows the files that only change their name. `git log --follow` on each
+    file would not do: it takes a haiku that resembles an older one for a copy of it.
     """
     log = subprocess.run(
-        ["git", "log", "--first-parent", "-m", "--reverse", "-M", "-z", "--name-status", "--format=%x1e", "--", "haikus"],
+        ["git", "log", *options, "--reverse", "-M100%", "-z", "--name-status", "--format=%x1e", "--", "haikus"],
         cwd=root,
         capture_output=True,
         encoding="utf-8",
@@ -95,16 +101,26 @@ def arrivals(root: Path) -> dict[str, int]:
     return found
 
 
+def last_arrived_first(root: Path) -> list[Path]:
+    """Every file of a haiku, by its arrival to the main branch."""
+    # A Pull Request arrives when it is merged. What one merge brings keeps its own order:
+    # after a `git pull`, that can be everything the others left in the meantime.
+    merged, written = positions(root, "--first-parent", "-m"), positions(root)
+
+    def arrival(path: Path) -> tuple[float, float]:
+        name = path.relative_to(root).as_posix()
+        # A haiku without a commit is about to be the last to arrive.
+        return merged.get(name, math.inf), written.get(name, math.inf)
+
+    return sorted(sorted((root / "haikus").glob("*/*/*/*.txt")), key=arrival, reverse=True)
+
+
 def build_site(root: Path, *, now: datetime | None = None) -> list[Problem]:
     """Write `web/data.json` with every valid haiku and return why the others are left out."""
     current = Season.at(now or datetime.now(timezone.utc))
-    arrived = arrivals(root)
     problems: list[Problem] = []
     seasons: dict[Season, list[dict]] = {}
-    # The last to arrive goes first, and a haiku without a commit is about to be the last.
-    paths = sorted((root / "haikus").glob("*/*/*/*.txt"))
-    paths.sort(key=lambda path: arrived.get(path.relative_to(root).as_posix(), math.inf), reverse=True)
-    for path in paths:
+    for path in last_arrived_first(root):
         year, folder, author = path.relative_to(root / "haikus").parts[:3]
         try:
             season = read_season(year, folder, current)
