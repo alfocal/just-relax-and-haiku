@@ -4,6 +4,8 @@ Un lugar público y sin prisas donde un grupo de amigos deja sus haikus, ordenad
 
 **Para leerlos**: [alfocal.github.io/just-relax-and-haiku](https://alfocal.github.io/just-relax-and-haiku/)
 
+**Para dejar uno**: pulsa «Dejar un haiku» en la web, escribe los tres versos y confirma en GitHub. Un bot lo coloca en su estación y te responde con el enlace. Por ahora solo coloca los haikus de los colaboradores del repositorio.
+
 La portada es siempre la estación en curso, y al final de cada una hay un enlace a la anterior. No hay retos, sílabas contadas ni recordatorios.
 
 ## Dónde vive cada haiku

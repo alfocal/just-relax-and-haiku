@@ -5,6 +5,7 @@ on:
     branches:
       - main
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -21,6 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Always the newest: two haikus left at once deploy in any order, and none goes missing.
+          ref: main
           # The arrival of each haiku comes from the whole history.
           fetch-depth: 0
 

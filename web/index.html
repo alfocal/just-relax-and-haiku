@@ -13,7 +13,11 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header><a href="#/">Just Relax and Haiku</a></header>
+  <header>
+    <a href="#/">Just Relax and Haiku</a>
+    <!-- Hidden until app.js knows the season in progress. -->
+    <button type="button" id="leave" class="link" aria-haspopup="dialog" hidden>Dejar un haiku</button>
+  </header>
   <main>
     <noscript><p class="note">Activa JavaScript para leer los haikus.</p></noscript>
   </main>
@@ -22,5 +26,31 @@
     <a href="https://alfocal.github.io/just-relax-and-have-fun/">Just Relax and Have Fun</a>
     <a href="https://github.com/alfocal/just-relax-and-haiku">Repositorio en GitHub</a>
   </footer>
+
+  <!-- Opens the issue form of GitHub: each name is the `id` of a field in dejar-haiku.yml. -->
+  <dialog aria-labelledby="leave-title">
+    <form action="https://github.com/alfocal/just-relax-and-haiku/issues/new">
+      <h2 id="leave-title">Dejar un haiku</h2>
+      <input type="hidden" name="template" value="dejar-haiku.yml">
+      <label>Primer verso
+        <input name="verso-1" required pattern=".*\S.*" title="Escribe algo en este verso." dir="auto" autocomplete="off" autofocus>
+      </label>
+      <label>Segundo verso
+        <input name="verso-2" required pattern=".*\S.*" title="Escribe algo en este verso." dir="auto" autocomplete="off">
+      </label>
+      <label>Tercer verso
+        <input name="verso-3" required pattern=".*\S.*" title="Escribe algo en este verso." dir="auto" autocomplete="off">
+      </label>
+      <label>Estación en que lo escribiste
+        <select name="estacion"></select>
+      </label>
+      <p>Tu haiku será público. Si algún día lo retiras, dejará de verse en la web, pero seguirá en GitHub: en tu envío y en el historial de Git.</p>
+      <p>Al pulsar «Dejar» se abre GitHub con todo relleno, para que lo confirmes con tu cuenta.</p>
+      <div class="actions">
+        <button class="primary">Dejar</button>
+        <button class="link" formmethod="dialog" formnovalidate>Ahora no</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

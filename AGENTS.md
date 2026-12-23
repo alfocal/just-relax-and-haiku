@@ -9,13 +9,16 @@ Todo el contenido visible (README, guías, textos de la web y mensajes de valida
 ## Cómo funciona
 
 ```text
+web «Dejar un haiku» → formulario de issue (.github/ISSUE_TEMPLATE/dejar-haiku.yml)
+        │
+        ▼  .github/workflows/leave-haiku.yml (con scripts/leave_haiku.py)
 haikus/<año>/<estación>/<autor>/<nombre>.txt   → un Haiku: tres líneas, UTF-8
         │
         ▼  scripts/build_site.py (con scripts/seasons.py)
 web/data.json                                  → catálogo generado, fuera de Git
         │
         ▼  web/index.html + style.css + app.js
-GitHub Pages                                   → con cada push a main
+GitHub Pages                                   → con cada push a main y cada Haiku del bot
 ```
 
 ## Comandos
@@ -34,7 +37,11 @@ Cada Pull Request pasa las pruebas y la validación estricta.
 - **La web calcula la Estación en curso** con el reloj y los cortes del catálogo, porque solo se regenera cuando alguien deja algo. Los cortes y los nombres visibles se cambian solo en `scripts/seasons.py`.
 - **La llegada** de un **Haiku** es su entrada en `main`: la de una Pull Request es su merge. Por eso el despliegue necesita el historial completo.
 - **Un Haiku no válido no frena a los demás**: el despliegue lo deja fuera y publica el resto; quien falla es la validación de la Pull Request.
-- **Pruebas en dos puntos**, siempre desde fuera: el generador (carpeta y fecha → catálogo y errores) y, cuando exista, el bot. La web se revisa a mano, a 360 px y en escritorio, en claro y oscuro, y con teclado.
+- **El formulario une tres sitios**: `web/index.html` rellena los campos por su `id` y `leave_haiku.py` los lee por su `label` y en su orden. Si cambias uno, cambia los tres.
+- **El bot nunca repite en su respuesta lo que alguien ha escrito**, y el texto de la issue va de archivo a archivo: ni dentro de un comando ni en el registro del workflow.
+- **Una issue deja un solo Haiku**: el bot busca en el historial su commit, que termina en `(#<issue>)`. Así, una ejecución que se rompió a medias se puede repetir. No cambies ese asunto sin cambiar la búsqueda.
+- **El bot vuelve a empezar sobre el `main` nuevo si no puede subir**, sin rebase: el nombre del archivo puede estar ya ocupado. El despliegue publica siempre el último `main`, no el commit que lo lanzó.
+- **Pruebas en dos puntos**, siempre desde fuera: el generador (carpeta y fecha → catálogo y errores) y el bot (issue y contexto → archivo, estado y mensaje). La web se revisa a mano, a 360 px y en escritorio, en claro y oscuro, y con teclado.
 - **Los Haikus de ejemplo viven solo en las pruebas**. Para ver la web con contenido, `preview.py --root` acepta otra carpeta con su `haikus/` y una copia de `web/`.
 
 ## Límites del proyecto
