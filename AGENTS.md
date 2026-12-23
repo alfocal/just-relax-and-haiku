@@ -41,6 +41,8 @@ Cada Pull Request pasa las pruebas y la validación estricta.
 - **El bot nunca repite en su respuesta lo que alguien ha escrito**, y el texto de la issue va de archivo a archivo: ni dentro de un comando ni en el registro del workflow.
 - **Una issue deja un solo Haiku**: el bot busca en el historial su commit, que termina en `(#<issue>)`. Así, una ejecución que se rompió a medias se puede repetir. No cambies ese asunto sin cambiar la búsqueda.
 - **El bot vuelve a empezar sobre el `main` nuevo si no puede subir**, sin rebase: el nombre del archivo puede estar ya ocupado. El despliegue publica siempre el último `main`, no el commit que lo lanzó.
+- **Aprobar es poner la etiqueta `aceptado`, no tenerla**: cuentan el permiso de quien la pone y el texto de ese momento, que sale del evento. Si quien la abrió no es colaborador, editarla después no deja nada, y para repetir una aprobación hay que quitar la etiqueta y volver a ponerla.
+- **El aviso de «pendiente» se da una sola vez**: lleva una marca invisible que `leave-haiku.yml` busca en los comentarios del bot.
 - **Pruebas en dos puntos**, siempre desde fuera: el generador (carpeta y fecha → catálogo y errores) y el bot (issue y contexto → archivo, estado y mensaje). La web se revisa a mano, a 360 px y en escritorio, en claro y oscuro, y con teclado.
 - **Los Haikus de ejemplo viven solo en las pruebas**. Para ver la web con contenido, `preview.py --root` acepta otra carpeta con su `haikus/` y una copia de `web/`.
 

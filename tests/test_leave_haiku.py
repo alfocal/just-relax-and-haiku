@@ -19,6 +19,7 @@ from leave_haiku import Issue, Result, leave_haiku  # noqa: E402
 
 FORM = (ROOT / ".github" / "ISSUE_TEMPLATE" / "dejar-haiku.yml").read_text(encoding="utf-8")
 LABELS = re.findall(r"^ +label: (.+)$", FORM, flags=re.MULTILINE)
+WORKFLOW = (ROOT / ".github" / "workflows" / "leave-haiku.yml").read_text(encoding="utf-8")
 WINTER_2026 = datetime(2026, 12, 23, 12, 0, tzinfo=timezone.utc)
 FROST = ["Primera helada.", "El gato busca el sol", "en otra silla."]
 
@@ -43,6 +44,7 @@ class BotTestCase(unittest.TestCase):
         body: str | None = None,
         login: str = "ana",
         association: str = "COLLABORATOR",
+        approver_permission: str = "",
         opened_at: datetime = WINTER_2026,
         now: datetime = WINTER_2026,
     ) -> Result:
@@ -53,6 +55,7 @@ class BotTestCase(unittest.TestCase):
             login=login,
             association=association,
             opened_at=opened_at,
+            approver_permission=approver_permission,
         )
         return leave_haiku(issue, self.root, now=now)
 
@@ -209,10 +212,79 @@ class PendingTest(BotTestCase):
                 self.assertEqual((result.status, result.path), ("pending", ""))
                 self.assertEqual(self.files(), {})
 
+    def test_the_answer_thanks_the_author_and_says_it_is_pending(self) -> None:
+        result = self.leave(association="NONE")
+
+        self.assertIn("Gracias", result.message)
+        self.assertIn("pendiente", result.message)
+        self.assertNotIn("corregir", result.message)
+
+    def test_the_answer_says_also_what_to_correct(self) -> None:
+        for body, expected in (
+            (issue_body(["", "dos", "tres"], "Verano 2030"), ("Falta el primer verso.", "«Verano 2030»")),
+            ("hola", ("### Primer verso", "una sola línea")),
+        ):
+            with self.subTest(body=body):
+                result = self.leave(body=body, association="NONE")
+                self.assertEqual((result.status, result.path), ("pending", ""))
+                for text in ("Gracias", "pendiente", *expected, "Edita esta issue"):
+                    self.assertIn(text, result.message)
+
+    def test_the_workflow_recognizes_the_answer_so_as_not_to_repeat_it(self) -> None:
+        for verses in (FROST, ["", "", ""]):
+            marks = re.findall("<!-- .+? -->", self.leave(verses, association="NONE").message)
+            self.assertEqual(len(marks), 1)
+            self.assertIn(f'contains("{marks[0]}")', WORKFLOW)
+
+        self.assertNotIn("<!--", self.leave().message)
+
     def test_the_owner_and_the_members_are_collaborators_too(self) -> None:
         for association in ("OWNER", "MEMBER", "COLLABORATOR"):
             with self.subTest(association=association):
                 self.assertEqual(self.leave(association=association).status, "published")
+
+
+class ApprovalTest(BotTestCase):
+    """Someone has just put the label `aceptado` on the issue of `eva`, who is not a collaborator."""
+
+    def approve(self, permission: str = "admin", **context) -> Result:
+        return self.leave(**{"login": "eva", "association": "NONE", "approver_permission": permission} | context)
+
+    def test_whoever_can_write_leaves_the_haiku_in_the_name_of_its_author(self) -> None:
+        for permission in ("admin", "write"):
+            with self.subTest(permission=permission):
+                result = self.approve(permission, verses=[permission, "dos", "tres"])
+                self.assertEqual(result.status, "published")
+                self.assertEqual(result.path, f"haikus/2026/invierno/eva/{permission}.txt")
+                self.assertEqual(self.files()[result.path], f"{permission}\ndos\ntres\n")
+                self.assertIn(f"#/2026/invierno/eva/{permission}", result.message)
+
+    def test_the_label_does_nothing_from_someone_who_cannot_write(self) -> None:
+        for permission in ("read", "none", "triage"):
+            for association in ("NONE", "COLLABORATOR"):
+                with self.subTest(permission=permission, association=association):
+                    result = self.approve(permission, association=association)
+                    self.assertEqual(result, Result("ignored"))
+                    self.assertEqual(self.files(), {})
+
+    def test_a_haiku_that_is_not_valid_is_explained_and_has_to_be_approved_again(self) -> None:
+        result = self.approve(verses=["uno", "", "tres"])
+
+        self.assertEqual((result.status, result.path), ("needs-fix", ""))
+        self.assertEqual(self.files(), {})
+        for text in ("Falta el segundo verso.", "Edita esta issue", "aprobar"):
+            self.assertIn(text, result.message)
+        self.assertNotIn("vuelvo a intentarlo", result.message)
+
+    def test_a_late_approval_does_not_change_the_season(self) -> None:
+        opened_at = datetime(2027, 3, 19, 12, 0, tzinfo=timezone.utc)
+        approved_at = datetime(2027, 3, 22, 12, 0, tzinfo=timezone.utc)
+
+        pending = self.leave(login="eva", association="NONE", opened_at=opened_at, now=opened_at)
+        self.assertEqual((pending.status, self.files()), ("pending", {}))
+
+        result = self.approve(opened_at=opened_at, now=approved_at)
+        self.assertEqual((result.status, result.path), ("published", "haikus/2026/invierno/eva/primera-helada.txt"))
 
 
 class AnyTextTest(BotTestCase):
@@ -260,7 +332,7 @@ class AnyTextTest(BotTestCase):
 class CommandTest(BotTestCase):
     """What the workflow runs: the issue as the GitHub API gives it, and the result as JSON."""
 
-    def run_command(self, **changes: object) -> dict:
+    def run_command(self, *options: str, **changes: object) -> dict:
         issue = {
             "number": 12,
             "state": "open",
@@ -271,7 +343,7 @@ class CommandTest(BotTestCase):
         }
         file = self.root / "issue.json"
         file.write_text(json.dumps(issue | changes), encoding="utf-8")
-        command = [sys.executable, str(ROOT / "scripts" / "leave_haiku.py"), "--root", str(self.root), str(file)]
+        command = [sys.executable, str(ROOT / "scripts" / "leave_haiku.py"), "--root", str(self.root), str(file), *options]
         return json.loads(subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout)
 
     def test_an_open_issue_leaves_its_haiku_and_describes_the_commit(self) -> None:
@@ -315,6 +387,12 @@ class CommandTest(BotTestCase):
 
         self.assertEqual((result["status"], result["message"]), ("closed", ""))
         self.assertEqual(self.files(), {})
+
+    def test_an_approval_needs_the_permission_of_whoever_gives_it(self) -> None:
+        for permission, status in (("", "pending"), ("read", "ignored"), ("write", "published")):
+            with self.subTest(permission=permission):
+                result = self.run_command("--approver-permission", permission, author_association="NONE")
+                self.assertEqual(result["status"], status)
 
     def test_an_issue_without_text_needs_a_fix(self) -> None:
         self.assertEqual(self.run_command(body=None)["status"], "needs-fix")

@@ -1,20 +1,25 @@
 name: Dejar un haiku
 
-# Editing an issue that still needs a fix tries again.
+# Editing an issue that still needs a fix tries again. The label `aceptado` approves the haiku of
+# someone who is not a collaborator.
 on:
   issues:
-    types: [opened, edited]
+    types: [opened, edited, labeled]
 
 permissions: {}
 
-# One run at a time per issue. The one that waits reads the issue as it is by then.
+# One run at a time per issue for its edits: the one that waits reads the issue as it is by then.
+# Labels go apart, and may overlap with them: GitHub keeps only the last run that waits, and an edit
+# would drop an approval.
 concurrency:
-  group: leave-haiku-${{ github.event.issue.number }}
+  group: leave-haiku-${{ github.event.issue.number }}-${{ github.event.label.name }}
   cancel-in-progress: false
 
 jobs:
   leave:
-    if: github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'haiku')
+    if: >-
+      github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'haiku') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'aceptado')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -36,8 +41,24 @@ jobs:
       - name: Leer la issue
         run: gh api "repos/$GH_REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
 
+      # The label counts only from someone who can write, and approves the text of that moment:
+      # an edit that comes right after it does not slip in.
+      - name: Leer la aprobación
+        id: approval
+        if: github.event.action == 'labeled'
+        env:
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          permission=$(gh api "repos/$GH_REPO/collaborators/$SENDER/permission" --jq .permission)
+          echo "permission=$permission" >> "$GITHUB_OUTPUT"
+          jq --slurpfile event "$GITHUB_EVENT_PATH" '.body = $event[0].issue.body' \
+            "$RUNNER_TEMP/issue.json" > "$RUNNER_TEMP/approved.json"
+          mv "$RUNNER_TEMP/approved.json" "$RUNNER_TEMP/issue.json"
+
       - name: Dejar el haiku en su estación
         id: leave
+        env:
+          PERMISSION: ${{ steps.approval.outputs.permission }}
         run: |
           result="$RUNNER_TEMP/result.json"
           git config user.name "github-actions[bot]"
@@ -46,7 +67,7 @@ jobs:
             # If something else reached main first, all starts again from there: the name may be taken now.
             git fetch --quiet origin main
             git reset --quiet --hard FETCH_HEAD
-            python3 scripts/leave_haiku.py "$RUNNER_TEMP/issue.json" > "$result"
+            python3 scripts/leave_haiku.py --approver-permission "$PERMISSION" "$RUNNER_TEMP/issue.json" > "$result"
             status=$(jq -r .status "$result")
             if [ "$status" = published ]; then
               git add haikus
@@ -68,8 +89,25 @@ jobs:
           exit 1
 
       - name: Responder
-        if: steps.leave.outputs.status == 'published' || steps.leave.outputs.status == 'needs-fix'
-        run: gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/message.md"
+        if: contains(fromJSON('["published", "needs-fix", "pending"]'), steps.leave.outputs.status)
+        env:
+          STATUS: ${{ steps.leave.outputs.status }}
+        run: |
+          # That it is pending is said only once, no matter how often the issue is edited, and never
+          # after an approval that came meanwhile.
+          if [ "$STATUS" = pending ]; then
+            state=$(gh api "repos/$GH_REPO/issues/$ISSUE" --jq .state)
+            said=$(gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments" --jq \
+              '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- pending -->"))) | .id')
+            if [ -n "$said" ] || [ "$state" != open ]; then
+              exit 0
+            fi
+          fi
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/message.md"
+
+      - name: Quitar la etiqueta de un haiku por corregir
+        if: steps.leave.outputs.status == 'needs-fix' && github.event.action == 'labeled'
+        run: gh issue edit "$ISSUE" --remove-label aceptado
 
       - name: Cerrar la issue
         if: steps.leave.outputs.status == 'published'
@@ -80,8 +118,16 @@ jobs:
         if: failure()
         env:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ACTION: ${{ github.event.action }}
         run: |
-          gh issue comment "$ISSUE" --body "Algo ha fallado al dejar tu haiku, y no es cosa tuya. Edita esta issue para volver a intentarlo. Si se repite, aquí está el detalle para quien cuida el repositorio: $RUN"
+          again="Edita esta issue para volver a intentarlo."
+          if [ "$ACTION" = labeled ]; then
+            again="Para volver a intentarlo hay que poner otra vez la etiqueta \`aceptado\`."
+          fi
+          gh issue comment "$ISSUE" --body "Algo ha fallado al dejar tu haiku, y no es cosa tuya. $again Si se repite, aquí está el detalle para quien cuida el repositorio: $RUN"
+          if [ "$ACTION" = labeled ]; then
+            gh issue edit "$ISSUE" --remove-label aceptado
+          fi
 
   # A push with the token of a workflow does not start the others, so this one calls the deployment.
   deploy:
