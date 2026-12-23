@@ -8,7 +8,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Revisa los tres versos y confirma. Un bot lo coloca en su estación y te responde aquí mismo.
+        Revisa los tres versos y confirma. Un bot lo coloca en su estación y te responde aquí mismo. Si no colaboras en el repositorio, antes lo leerá quien lo cuida.
 
         **Tu haiku será público.** Si algún día lo retiras, dejará de verse en la web, pero seguirá en esta issue y en el historial de Git.
   - type: input

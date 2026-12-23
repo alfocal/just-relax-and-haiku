@@ -30,6 +30,11 @@ NO_RESPONSE = "_No response_"
 
 # How GitHub calls whoever can write in the repository.
 COLLABORATORS = {"OWNER", "MEMBER", "COLLABORATOR"}
+# The permissions that let someone approve the haiku of whoever is not one of them.
+WRITERS = {"admin", "write"}
+
+# Goes unseen in the answer. With it leave-haiku.yml knows that the author has been told already.
+PENDING_MARK = "<!-- pending -->"
 
 # How the commit of every haiku starts. It ends with the number of its issue.
 COMMIT = "Deja un haiku de"
@@ -56,14 +61,22 @@ class Issue:
     login: str
     association: str
     opened_at: datetime
+    # The permission of whoever has just put the label that approves it. Empty if nobody has.
+    approver_permission: str = ""
+
+
+@dataclass(frozen=True)
+class Haiku:
+    verses: list[str]
+    season: Season
 
 
 @dataclass(frozen=True)
 class Result:
     """What to do with the issue, and the answer to its author in Spanish.
 
-    The status is `published`, `needs-fix`, `pending` (its author is not a collaborator) or
-    `closed` (there is nothing left to do).
+    The status is `published`, `needs-fix`, `pending` (its author is not a collaborator),
+    `ignored` (whoever put the label cannot approve it) or `closed` (there is nothing left to do).
     """
 
     status: str
@@ -130,11 +143,25 @@ def left_before(issue: Issue, root: Path) -> Path | None:
     return Path(path) if path and (root / path).is_file() else None
 
 
-def needs_fix(explanation: str) -> Result:
-    return Result(
-        "needs-fix",
-        f"Todavía no he podido dejar tu haiku.\n\n{explanation}\n\nEdita esta issue para corregirlo y vuelvo a intentarlo.",
+def needs_fix(explanation: str, issue: Issue) -> Result:
+    # Editing tries again only for collaborators. For the rest nobody finds out, so they have to say it.
+    next_step = (
+        "Edita esta issue para corregirlo y vuelvo a intentarlo."
+        if issue.association in COLLABORATORS
+        else "Edita esta issue para corregirlo y deja un comentario: "
+        "así quien cuida este lugar sabrá que lo puede aprobar otra vez."
     )
+    return Result("needs-fix", f"Todavía no he podido dejar tu haiku.\n\n{explanation}\n\n{next_step}")
+
+
+def pending(explanation: str) -> Result:
+    message = (
+        "¡Gracias por tu haiku! Está pendiente: quien cuida este lugar lo leerá antes de que aparezca en la web. "
+        "Te aviso aquí cuando esté."
+    )
+    if explanation:
+        message += f"\n\nMientras tanto, hay algo que corregir:\n\n{explanation}\n\nEdita esta issue para corregirlo."
+    return Result("pending", f"{message}\n\n{PENDING_MARK}")
 
 
 def published(path: Path, issue: Issue) -> Result:
@@ -150,37 +177,49 @@ def published(path: Path, issue: Issue) -> Result:
     )
 
 
-def leave_haiku(issue: Issue, root: Path, *, now: datetime | None = None) -> Result:
-    """Place the haiku of an issue in its season, or tell its author what is missing."""
-    if issue.state != "open":
-        return Result("closed")
-    if issue.association not in COLLABORATORS:
-        return Result("pending")
-    if path := left_before(issue, root):
-        return published(path, issue)
+def read_haiku(issue: Issue, now: datetime) -> tuple[Haiku | None, str]:
+    """The haiku of an issue, or None and what its author has to correct."""
     fields = read_fields(issue.body)
     if fields is None:
-        return needs_fix(WRONG_SHAPE)
+        return None, WRONG_SHAPE
     *verses, season_name = fields
     problems = [f"Falta el {label.lower()}." for label, verse in zip(VERSES, verses) if not has_text(verse)]
     season = season_named(season_name) if has_text(season_name) else Season.at(issue.opened_at)
     if season is None:
         problems.append(UNKNOWN_SEASON)
-    elif season > Season.at(now or datetime.now(timezone.utc)):
+    elif season > Season.at(now):
         problems.append(f"«{season.name}» todavía no ha empezado. Elige la estación en que lo escribiste.")
     if problems:
-        return needs_fix("\n".join(f"- {problem}" for problem in problems))
+        return None, "\n".join(f"- {problem}" for problem in problems)
+    return Haiku(verses, season), ""
 
-    folder = root / "haikus" / str(season.year) / season.folder / issue.login
-    file = free_file(folder, verses[0])
+
+def leave_haiku(issue: Issue, root: Path, *, now: datetime | None = None) -> Result:
+    """Place the haiku of an issue in its season, or tell its author what is missing."""
+    if issue.state != "open":
+        return Result("closed")
+    if issue.approver_permission and issue.approver_permission not in WRITERS:
+        return Result("ignored")
+    trusted = issue.association in COLLABORATORS or bool(issue.approver_permission)
+    if trusted and (path := left_before(issue, root)):
+        return published(path, issue)
+    haiku, explanation = read_haiku(issue, now or datetime.now(timezone.utc))
+    if not trusted:
+        return pending(explanation)
+    if haiku is None:
+        return needs_fix(explanation, issue)
+
+    folder = root / "haikus" / str(haiku.season.year) / haiku.season.folder / issue.login
+    file = free_file(folder, haiku.verses[0])
     folder.mkdir(parents=True, exist_ok=True)
-    file.write_text("\n".join(verses) + "\n", encoding="utf-8", newline="\n")
+    file.write_text("\n".join(haiku.verses) + "\n", encoding="utf-8", newline="\n")
     return published(file.relative_to(root), issue)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Coloca el haiku de una issue y escribe el resultado en JSON.")
     parser.add_argument("issue", type=Path, help="archivo con la issue, como la da la API de GitHub")
+    parser.add_argument("--approver-permission", default="", help="permiso de quien acaba de poner la etiqueta «aceptado»")
     parser.add_argument("--root", type=Path, default=ROOT, help="raíz del repositorio")
     args = parser.parse_args()
     data = json.loads(args.issue.read_text(encoding="utf-8"))
@@ -191,6 +230,7 @@ def main() -> None:
         login=data["user"]["login"],
         association=data["author_association"],
         opened_at=datetime.fromisoformat(data["created_at"]),
+        approver_permission=args.approver_permission,
     )
     print(json.dumps(asdict(leave_haiku(issue, args.root))))
 
