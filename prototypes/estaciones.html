@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<!--
+  THROWAWAY PROTOTYPE. Question: what should a season page of Just Relax and Haiku look like?
+  Three structurally different variants, switched from the floating bar (or keys 1, 2, 3):
+    a · Hoja     one centred column, text and silence only
+    b · Paisaje  illustrated season on top, staggered haikus, shelves of years always in view
+    c · Rollo    full-screen horizontal scroll, haikus hanging over the landscape
+  Routes live in a plain hash: #a-invierno-2026, #b-autor-ana, #c-haiku-primera-helada.
+  Sample data in memory, nothing is saved or sent.
+  Run: open prototypes/estaciones.html
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo Relax and Haiku</title>
+<meta name="claude:search" content="Prototipo desechable de una web tranquila para dejar haikus, ordenados por año y estación. Se comparan tres diseños (Hoja, Paisaje y Rollo) con una barra flotante, en las cuatro estaciones y en claro u oscuro. Cada estación tiñe la página con su color. Los haikus y autores son de ejemplo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Literata:opsz,wght@7..72,300..600&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+
+/* Season tones. Any element with data-s takes its own season, so author pages can band several. */
+[data-s=primavera]{--bg:light-dark(#f9e4e8,#2b1a25);--ink:light-dark(#3a2030,#f8e3ea);--mut:light-dark(#7b4f60,#c9a3b2);--acc:light-dark(#a92f56,#f493b0);
+  --sky:light-dark(#fbd5dd,#3d2236);--far:light-dark(#eeb4c2,#573049);--mid:light-dark(#d98ca2,#70405c);--near:light-dark(#8d4a63,#1f111b);--lamp:light-dark(#fff6ee,#f7dfc8);--pop:light-dark(#fff,#f7bccd)}
+[data-s=verano]{--bg:light-dark(#d8f0e6,#0c2927);--ink:light-dark(#0f342d,#dcf3ea);--mut:light-dark(#3d675d,#93bdb0);--acc:light-dark(#00695a,#67d9bd);
+  --sky:light-dark(#bfe8de,#103b3a);--far:light-dark(#7cc9bd,#17544f);--mid:light-dark(#3fa598,#1c6a62);--near:light-dark(#0f5d54,#061b1a);--lamp:light-dark(#ffd84d,#ffe9a3);--pop:light-dark(#fffbe6,#e8fff7)}
+[data-s=otono]{--bg:light-dark(#fbdcb8,#2e190e);--ink:light-dark(#3f200e,#fbe4cd);--mut:light-dark(#7e4c29,#d3a47f);--acc:light-dark(#9a3408,#ff9d5c);
+  --sky:light-dark(#fccb95,#4a2614);--far:light-dark(#eda265,#66351a);--mid:light-dark(#d3702f,#874319);--near:light-dark(#702f12,#1d0e07);--lamp:light-dark(#fff0d0,#ffcf8f);--pop:light-dark(#b8330e,#e8682a)}
+[data-s=invierno]{--bg:light-dark(#f1f4fa,#121a2c);--ink:light-dark(#1a2540,#e7edfa);--mut:light-dark(#4c5875,#a0aecb);--acc:light-dark(#b01e33,#ff8b93);
+  --sky:light-dark(#cbd8ee,#1b2744);--far:light-dark(#b0c1e0,#2b3a60);--mid:light-dark(#dde6f5,#435582);--near:light-dark(#fff,#c4d0ea);--lamp:light-dark(#fff,#fbf3d9);--pop:light-dark(#2b3858,#0b1120)}
+
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;transition:background-color .5s,color .5s}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+h1,h2,p{margin:0}h1,h2{font-weight:400}
+
+/* Shared chrome */
+.top{display:flex;align-items:center;gap:4px;padding:10px max(16px,4vw)}
+.top>a{margin-right:auto;text-decoration:none;font-size:15px;padding:10px 0}
+.top button,.link{background:none;border:0;min-height:44px;padding:0 12px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.top button:first-of-type{color:var(--acc);font-weight:600}
+.h{display:block}
+.h .v{display:block;text-decoration:none}
+.h .v span{display:block;text-wrap:balance}
+.h .by{display:inline-block;padding:12px 0;font-size:14px;color:var(--mut);text-decoration:none}
+.h a:hover{color:var(--acc)}
+.foot{font-size:14px;color:var(--mut);padding:40px max(16px,4vw) 120px;display:grid;gap:8px;justify-items:center;text-align:center}
+.foot a{padding:6px 0;display:inline-block}
+.empty{color:var(--mut)}
+
+/* a · Hoja */
+.a{font-family:Literata,Georgia,serif}
+.a .title{text-align:center;padding:14vh 16px 4vh}
+.a h1{font-size:clamp(30px,5vw,44px);line-height:1.1}
+.a .title p{color:var(--mut);margin-top:8px}
+.a .list{display:grid;justify-items:center;gap:clamp(110px,24vh,220px);padding:12vh 24px 18vh}
+.a .h .v{font-size:clamp(21px,2.6vw,27px);line-height:1.75;font-weight:350}
+.a .h .by{margin-top:10px}
+.a .turn{text-align:center;padding:0 16px 8vh;font-size:19px}
+.a .turn a{display:inline-block;padding:10px}
+
+/* b · Paisaje */
+.b{font-family:"Shippori Mincho",Georgia,serif}
+.b .hero{position:relative;height:min(56vh,520px);background:var(--sky);overflow:hidden}
+.b .hero svg{position:absolute;inset:0;width:100%;height:100%}
+.b .hero .top{position:relative;z-index:1}
+.b .hero .title{position:absolute;z-index:1;left:max(16px,4vw);top:76px}
+.b h1{font-size:clamp(40px,8vw,76px);line-height:1}
+.b .title p{margin-top:8px;font-size:18px}
+.b .list{max-width:1040px;margin:auto;padding:clamp(48px,9vh,96px) max(20px,5vw) 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:72px 5vw}
+.b .list .h:nth-child(even){margin-top:96px;margin-bottom:-96px}
+.b .list::after{content:"";height:96px;grid-column:1/-1}
+.b .h .v{font-size:clamp(21px,2.5vw,27px);line-height:1.65}
+.b .h .v span:nth-child(2){padding-left:1.1em}.b .h .v span:nth-child(3){padding-left:2.2em}
+.b .shelves{max-width:1040px;margin:auto;padding:24px max(16px,5vw);display:grid;gap:28px}
+.b .shelves h2{font-size:22px;margin-bottom:8px}
+.b .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.b .tile{position:relative;height:132px;background:var(--sky);color:var(--ink);text-decoration:none;overflow:hidden;padding:10px 12px;border-radius:3px;font-size:16px;line-height:1.25}
+.b .tile svg{position:absolute;inset:auto 0 0;width:100%;height:62%}
+.b .tile[aria-current]{outline:2px solid var(--acc);outline-offset:3px}
+.b .row i{border-bottom:1px dashed var(--mut);opacity:.4;border-radius:3px}
+@media(max-width:620px){
+  .b .list{grid-template-columns:minmax(0,1fr);gap:64px}
+  .b .list .h:nth-child(even){margin:0;justify-self:end}.b .list::after{height:0}
+  .b .hero:not(.sea)>svg>circle:first-child{transform:translate(190px,70px)}
+  .b .tile{height:112px;padding:8px;font-size:14px}
+}
+
+/* c · Rollo */
+.c{font-family:"Klee One","Bradley Hand",cursive;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);position:relative;overflow:hidden}
+.c>svg{position:absolute;inset:auto 0 0;width:100%;height:46%;pointer-events:none}
+.c>svg>circle:first-child{transform:translateY(100px)}
+.c .top{position:relative;z-index:2}
+.c .roll{position:relative;z-index:1;display:flex;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-left:max(16px,4vw)}
+.c .roll::-webkit-scrollbar{display:none}
+.c .roll>*{flex:none;scroll-snap-align:center}
+.c .title{min-width:min(76vw,380px);padding:9vh 44px 0 0}
+.c h1{font-size:clamp(44px,9vw,84px);line-height:1}
+.c .title p{margin-top:12px;font-size:18px;color:var(--mut)}
+.roll .h{width:min(82vw,350px);padding:4vh 20px 0 28px;border-left:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.roll .h{height:56%}.roll .h:nth-child(odd){padding-top:13vh}
+.c .h .v{font-size:clamp(21px,2.4vw,25px);line-height:1.75}
+.c .end{flex:1 0 min(88vw,400px);padding:5vh 28px 150px;overflow:auto;background:var(--bg);border-left:1px solid color-mix(in srgb,var(--ink) 22%,transparent)}
+.c .end p{color:var(--mut)}.c .end a{display:inline-block;padding:8px 0;font-size:20px}.c .end small a{font-size:14px;padding:4px 0}
+.c .go{position:absolute;z-index:2;right:max(16px,4vw);bottom:96px;display:flex;gap:8px}
+.c .go button{width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:20px}
+
+/* Author and single haiku */
+.band{background:var(--bg);color:var(--ink);padding:48px max(20px,8vw)}
+.band h2{font-size:18px;color:var(--mut);margin-bottom:28px}
+.band .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:44px 40px}
+.band .h .v{font-size:22px;line-height:1.65}
+.who{padding:8vh max(20px,8vw) 40px}.who h1{font-size:clamp(34px,6vw,56px);line-height:1.05}.who p{color:var(--mut);margin-top:8px}
+.c.flow{height:auto;display:block;overflow:visible}
+.one{min-height:82vh;display:grid;place-content:center;gap:20px;padding:24px}
+.one .h .v{font-size:clamp(25px,4.6vw,42px);line-height:1.6}
+.one nav{display:flex;flex-wrap:wrap;gap:4px 20px;font:14px/1.5 system-ui,sans-serif;color:var(--mut)}
+.one nav>*{min-height:44px;padding:10px 0;background:none;border:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+
+dialog{border:0;padding:24px;width:min(100vw - 32px,480px);max-height:84dvh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:6px;box-shadow:0 20px 70px #0006}
+dialog::backdrop{background:#0007}
+dialog h2{font-size:24px;margin-bottom:12px}
+dialog label{display:block;font-size:14px;color:var(--mut);margin-top:14px}
+dialog input,dialog select{width:100%;height:48px;font-size:18px;background:transparent;border:0;border-bottom:1px solid var(--mut);border-radius:0}
+dialog option{color:#111;background:#fff}
+dialog .acts{display:flex;gap:8px;margin-top:24px}
+.main{background:var(--acc);color:var(--bg);border:0;min-height:48px;padding:0 24px;border-radius:4px;font-weight:600}
+.yr{display:grid;grid-template-columns:64px minmax(0,1fr);padding:4px 0}.yr b{padding:9px 0;font-weight:600}
+.yr a,#hits a,.au a{display:inline-block;padding:9px 14px 9px 0}
+#hits a{display:block}
+#told{margin-top:16px;white-space:pre-line}
+
+/* Prototype bar: deliberately not part of the design */
+#bar{position:fixed;z-index:9;bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#111;color:#fff;border-radius:99px;padding:0 6px;font:600 14px/1 system-ui,sans-serif;box-shadow:0 4px 20px #0007;white-space:nowrap}
+#bar button{background:none;border:0;color:#fff;height:46px;padding:0 10px}
+#bar output{min-width:86px;text-align:center}
+#bar i{width:1px;height:20px;background:#fff5}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-s="invierno">
+<main id="app"></main>
+
+<dialog id="menu" aria-labelledby="mt">
+  <h2 id="mt">Años y estaciones</h2>
+  <div id="years"></div>
+  <label for="q">Buscar por verso o por Autor</label>
+  <input id="q" type="search" autocomplete="off">
+  <div id="hits"></div>
+  <label>Autores</label>
+  <div class="au" id="authors"></div>
+  <div class="acts"><button class="link" data-close>Cerrar</button></div>
+</dialog>
+
+<dialog id="leave" aria-labelledby="lt">
+  <h2 id="lt">Dejar un haiku</h2>
+  <form id="f">
+    <label for="v1">Primer verso</label><input id="v1" required autocomplete="off">
+    <label for="v2">Segundo verso</label><input id="v2" required autocomplete="off">
+    <label for="v3">Tercer verso</label><input id="v3" required autocomplete="off">
+    <label for="when">Escrito en</label><select id="when"></select>
+    <div class="acts"><button class="main">Dejar</button><button type="button" class="link" data-close>Ahora no</button></div>
+    <p id="told" role="status"></p>
+  </form>
+</dialog>
+
+<div id="bar" role="toolbar" aria-label="Controles del prototipo">
+  <button id="prev" aria-label="Diseño anterior">←</button><output id="lab"></output><button id="next" aria-label="Diseño siguiente">→</button>
+  <i></i><button id="sea">Estación</button><i></i><button id="thm">Claro</button>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const S={primavera:'Primavera',verano:'Verano',otono:'Otoño',invierno:'Invierno'}, K=Object.keys(S);
+const NAMES={a:'A · Hoja',b:'B · Paisaje',c:'C · Rollo'}, NOW='invierno-2026';
+const slug=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const esc=t=>t.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+
+// Newest first inside each season. All haikus and authors are made up.
+const H=[
+ ['invierno',2026,'leo','Nadie en la calle.','La nieve va escribiendo','sobre los coches.'],
+ ['invierno',2026,'ana','Vapor del caldo:','se borra la ventana,','llega la noche.'],
+ ['invierno',2026,'june','First winter morning:','the kettle and the heater','talk to each other.'],
+ ['invierno',2026,'marta','Luces de pueblo','al fondo de la niebla.','Falta ya poco.'],
+ ['invierno',2026,'ana','Primera helada.','El gato busca el sol','en otra silla.'],
+ ['otono',2026,'marta','Cae una hoja.','La barrendera espera','a que se pose.'],
+ ['otono',2026,'leo','Olor a leña.','Alguien, en otra casa,','también se queda.'],
+ ['otono',2026,'ana','Una castaña','guardada en el abrigo','del año pasado.'],
+ ['otono',2026,'marta','Tarde de octubre.','El paraguas perdido','vuelve a su bar.'],
+ ['verano',2026,'ana','Nieve en agosto:','mi abuela abre el congelador','y se ríe sola.'],
+ ['verano',2026,'leo','Siesta. En la casa','solo trabaja el grifo','que no cerramos.'],
+ ['verano',2026,'june','Grillos. De pronto','se callan todos juntos.','¿Qué habrán oído?'],
+ ['verano',2026,'marta','Arena en casa.','Semanas después del mar','sigue llegando.'],
+ ['primavera',2026,'leo','Abre el almendro','sin consultar a nadie.','Vuelve la helada.'],
+ ['primavera',2026,'marta','Lluvia de abril.','Dos desconocidos','bajo un toldo.'],
+ ['primavera',2026,'ana','Brota el geranio','que dábamos por muerto.','Nadie lo dice.'],
+ ['primavera',2019,'ana','Libreta vieja:','un trébol aplastado','entre dos cuentas.'],
+ ['verano',2009,'marta','Último día.','La marea se lleva','nuestro castillo.'],
+].map(([s,y,by,...v])=>({s,y,by,v,id:slug(v[0])}));
+
+const label=(s,y)=>`${S[s]} ${s==='invierno'?`${y}–${String(y+1).slice(2)}`:y}`;
+const of=(s,y)=>H.filter(h=>h.s===s&&h.y===y);
+const years=[...new Set(H.map(h=>h.y))].sort((a,b)=>b-a);
+const line=years.flatMap(y=>[...K].reverse().filter(s=>of(s,y).length).map(s=>({s,y}))); // newest season first
+const authors=[...new Set(H.map(h=>h.by))].sort();
+let V='a', R='';
+const to=(r,v=V)=>`#${v}-${r}`;
+
+const haiku=h=>`<article class="h"><a class="v" href="${to('haiku-'+h.id)}">${h.v.map(l=>`<span>${esc(l)}</span>`).join('')}</a><a class="by" href="${to('autor-'+h.by)}">${esc(h.by)}</a></article>`;
+const top=()=>`<header class="top"><a href="${to(NOW)}">Just Relax and Haiku</a><button data-open="leave">Dejar un haiku</button><button data-open="menu">Menú</button></header>`;
+const links=`<a href="https://alfocal.github.io/just-relax-and-write/">Just Relax and Write</a> · <a href="https://alfocal.github.io/just-relax-and-have-fun/">Just Relax and Have Fun</a>`;
+const kire=`¿Prefieres un cuaderno solo para ti? <a href="https://despachitolabs.com/">Kire</a>, mi app para escribir haikus en calma.`;
+const foot=()=>`<footer class="foot"><p>${links}</p><p>${kire}</p><p>Haikus y autores de ejemplo. La línea de Kire saldría cuando esté a la venta.</p></footer>`;
+
+// Deterministic scatter for petals, snow and leaves
+const dots=(n,seed,f)=>Array.from({length:n},(_,i)=>{const r=k=>{const x=Math.sin((i+1)*k+seed)*9973;return x-Math.floor(x)};return f(r(12.9),r(78.2),r(37.7))}).join('');
+const hills=`<path fill="var(--far)" d="M0 330C160 230 300 250 430 300S720 220 860 270 1080 300 1200 240V500H0Z"/><path fill="var(--mid)" d="M0 400C200 320 380 400 560 370S900 320 1200 390V500H0Z"/>`;
+const near=`<path fill="var(--near)" d="M0 460C240 410 460 470 700 445S1040 420 1200 455V500H0Z"/>`;
+const ART={
+ primavera:()=>`<circle cx="850" cy="190" r="62" fill="var(--lamp)"/>${hills}${near}
+  <g transform="translate(0 78)"><g stroke="var(--near)" fill="none" stroke-linecap="round"><path stroke-width="15" d="M1210 60C1120 110 1040 110 950 165"/><path stroke-width="8" d="M1090 105C1050 160 1020 190 960 235M1010 130C960 120 920 125 880 100"/></g>
+  ${[[950,165],[960,235],[880,100],[1010,130],[1060,150],[1130,95],[915,112],[1000,200],[1170,75]].map(([x,y])=>[0,72,144,216,288].map(d=>`<circle cx="${x+13*Math.cos(d*Math.PI/180)}" cy="${y+13*Math.sin(d*Math.PI/180)}" r="11" fill="var(--pop)"/>`).join('')+`<circle cx="${x}" cy="${y}" r="5" fill="var(--acc)"/>`).join('')}</g>
+  ${dots(16,3,(a,b,c)=>`<ellipse cx="${520+a*560}" cy="${230+b*220}" rx="7" ry="4" fill="var(--pop)" transform="rotate(${c*180} ${520+a*560} ${230+b*220})"/>`)}`,
+ verano:()=>`<circle cx="830" cy="215" r="88" fill="var(--lamp)"/><path fill="var(--far)" d="M0 300H1200V500H0Z"/><path fill="var(--mid)" d="M0 372C200 356 340 388 560 372S960 356 1200 374V500H0Z"/>
+  ${[312,328,346,366,392].map((y,i)=>`<rect x="${830-72+i*9}" y="${y}" width="${144-i*18}" height="6" rx="3" fill="var(--lamp)"/>`).join('')}
+  <g transform="translate(96 0)"><path fill="var(--pop)" d="M560 210V326H484Z"/><path fill="var(--pop)" d="M570 236V326H618Z"/><path fill="var(--near)" d="M470 334H634C622 360 604 366 552 366S484 356 470 334Z"/></g>
+  ${near}${[30,58,84,120,1080,1112,1140,1172].map((x,i)=>`<path stroke="var(--near)" stroke-width="6" fill="none" stroke-linecap="round" d="M${x} 480Q${x+4} ${400-i%3*22} ${x+(i%2?26:-18)} ${330-i%3*26}"/>`).join('')}`,
+ otono:()=>`<circle cx="800" cy="200" r="74" fill="var(--lamp)"/>${hills}
+  ${[[140,380,52],[230,396,38],[960,352,60],[1060,372,44],[1150,360,54],[610,372,34]].map(([x,y,r])=>`<path stroke="var(--near)" stroke-width="8" d="M${x} ${y}V${y+82}"/><circle cx="${x}" cy="${y}" r="${r}" fill="var(--pop)"/><path fill="var(--near)" opacity=".28" d="M${x} ${y-r}A${r} ${r} 0 0 0 ${x} ${y+r}A${r*1.5} ${r*1.5} 0 0 1 ${x} ${y-r}"/>`).join('')}${near}
+  <g fill="none" stroke="var(--near)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${[[560,150],[604,128],[648,106],[604,172],[648,194]].map(([x,y])=>`<path d="M${x-15} ${y-8}L${x} ${y}L${x+15} ${y-8}"/>`).join('')}</g>
+  ${dots(12,5,(a,b)=>`<circle cx="${a*1200}" cy="${430+b*60}" r="5" fill="var(--pop)"/>`)}`,
+ invierno:()=>`<circle cx="860" cy="150" r="54" fill="var(--lamp)"/>${hills}${near}
+  <g transform="translate(250 372)"><path fill="var(--pop)" d="M0 30H92V84H0Z"/><path fill="var(--near)" stroke="var(--far)" stroke-width="2" d="M-14 34L46 -10L106 34Z"/><rect x="34" y="46" width="22" height="20" fill="#ffc94d"/></g>
+  <g stroke="var(--pop)" fill="none" stroke-linecap="round"><path stroke-width="12" d="M1010 462C1014 390 1004 340 1016 270"/><path stroke-width="6" d="M1012 370C980 340 960 330 938 290M1012 335C1050 310 1066 290 1080 244M1015 290C1000 260 996 240 980 214M1050 305C1076 302 1090 296 1112 276"/></g>
+  <circle cx="980" cy="214" r="9" fill="var(--acc)"/><circle cx="1080" cy="244" r="9" fill="var(--acc)"/><circle cx="938" cy="290" r="9" fill="var(--acc)"/>
+  ${dots(44,9,(a,b,c)=>`<circle cx="${a*1200}" cy="${b*440}" r="${2+c*4}" fill="var(--lamp)"/>`)}`,
+};
+const art=(s,fit='xMidYMax slice',box='0 0 1200 500')=>`<svg viewBox="${box}" preserveAspectRatio="${fit}" aria-hidden="true">${ART[s]()}</svg>`;
+
+const DRAW={
+ a:(s,y,L,p)=>`<div class="a">${top()}<div class="title"><h1>${label(s,y)}</h1></div>
+  <section class="list">${L.map(haiku).join('')}</section>
+  <p class="turn">${p?`<a href="${to(p.s+'-'+p.y)}">${label(p.s,p.y)}</a>`:'Aquí empieza todo.'}</p>${foot()}</div>`,
+ b:(s,y,L)=>`<div class="b"><div class="hero${s==='verano'?' sea':''}">${s==='verano'&&innerWidth<=620?art(s,'xMidYMax slice','300 0 900 500'):art(s,'xMaxYMax slice')}${top()}<div class="title"><h1>${S[s]}</h1><p>${label(s,y).replace(S[s]+' ','')}</p></div></div>
+  <section class="list">${L.map(haiku).join('')}</section>
+  <section class="shelves">${years.map(yy=>`<div><h2>${yy}</h2><div class="row">${K.map(k=>of(k,yy).length?`<a class="tile" data-s="${k}" href="${to(k+'-'+yy)}"${k===s&&yy===y?' aria-current="page"':''}>${S[k]}${art(k,'xMidYMax slice','660 90 500 410')}</a>`:'<i></i>').join('')}</div></div>`).join('')}</section>${foot()}</div>`,
+ c:(s,y,L,p)=>`<div class="c">${art(s)}${top()}<div class="roll" id="roll" tabindex="0" aria-label="Haikus de ${label(s,y)}">
+  <div class="title"><h1>${S[s]}</h1><p>${label(s,y).replace(S[s]+' ','')}</p></div>${L.map(haiku).join('')}
+  <div class="end">${p?`<p>Y antes de esto</p><a href="${to(p.s+'-'+p.y)}">${label(p.s,p.y)}</a>`:'<p>Aquí empieza todo.</p>'}<p style="margin-top:20px"><small>${links}<br>${kire}<br>Haikus y autores de ejemplo.</small></p></div></div>
+  <div class="go"><button data-roll="-1" aria-label="Haiku anterior">←</button><button data-roll="1" aria-label="Haiku siguiente">→</button></div></div>`,
+};
+
+function render(){
+  const m=/^#([abc])-(.+)$/.exec(location.hash);
+  V=m?m[1]:V; R=m?m[2]:NOW;
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  const [kind,...rest]=R.split('-'), key=rest.join('-'), app=$('app');
+  if(kind==='autor'&&authors.includes(key)){
+    document.body.dataset.s=NOW.split('-')[0];
+    app.innerHTML=`<div class="${V} flow">${top()}<div class="who"><h1>${esc(key)}</h1><p>Todos sus haikus</p></div>${line.map(({s,y})=>{const L=of(s,y).filter(h=>h.by===key);return L.length?`<section class="band" data-s="${s}"><h2>${label(s,y)}</h2><div class="g">${L.map(haiku).join('')}</div></section>`:''}).join('')}${foot()}</div>`;
+  }else if(kind==='haiku'&&H.some(h=>h.id===key)){
+    const h=H.find(x=>x.id===key); document.body.dataset.s=h.s;
+    app.innerHTML=`<div class="${V} flow">${top()}<div class="one">${haiku(h)}<nav><a href="${to(h.s+'-'+h.y)}">${label(h.s,h.y)}</a><button id="copy">Copiar enlace</button><button id="fix">Corregir o retirar</button></nav></div>${foot()}</div>`;
+    $('copy').onclick=async e=>{try{await navigator.clipboard.writeText(location.href);e.target.textContent='Copiado'}catch{e.target.textContent='No se pudo copiar'}};
+    $('fix').onclick=e=>{e.target.textContent='Abriría el archivo en GitHub'};
+  }else{
+    let i=line.findIndex(x=>x.s+'-'+x.y===R); if(i<0)i=0;
+    const {s,y}=line[i]; document.body.dataset.s=s;
+    app.innerHTML=DRAW[V](s,y,of(s,y),line[i+1]);
+  }
+  $('lab').textContent=NAMES[V]; scrollTo(0,0);
+}
+const step=d=>{const r=$('roll');if(r)r.scrollBy({left:d*Math.min(innerWidth*.82,350),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+const pick=d=>{const k=Object.keys(NAMES);location.hash=to(R,k[(k.indexOf(V)+d+3)%3])};
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+const showTheme=()=>{$('thm').textContent=dark()?'Oscuro':'Claro'};
+
+const fill=()=>{
+  $('years').innerHTML=years.map(y=>`<div class="yr"><b>${y}</b><div>${K.filter(s=>of(s,y).length).map(s=>`<a href="${to(s+'-'+y)}">${S[s]}</a>`).join('')}</div></div>`).join('');
+  $('authors').innerHTML=authors.map(a=>`<a href="${to('autor-'+a)}">${esc(a)}</a>`).join('');
+  find();
+};
+const find=()=>{const q=slug($('q').value);const L=q?H.filter(h=>slug(h.v.join(' ')+' '+h.by).includes(q)):[];
+  $('hits').innerHTML=q?(L.map(h=>`<a href="${to('haiku-'+h.id)}">${esc(h.v[0])} <small>${esc(h.by)}, ${label(h.s,h.y)}</small></a>`).join('')||'<p class="empty">Nada por aquí.</p>'):''};
+
+$('when').innerHTML=Array.from({length:18},(_,i)=>2026-i).flatMap(y=>[...K].reverse().map(s=>`<option value="${s}-${y}">${label(s,y)}</option>`)).join('');
+$('q').oninput=find;
+$('f').onsubmit=e=>{e.preventDefault();const w=$('when');$('told').textContent=`Aquí se abriría GitHub con todo relleno, listo para confirmar:\n\n${[1,2,3].map(n=>$('v'+n).value).join('\n')}\n\n${w.options[w.selectedIndex].text}`};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.open){if(b.dataset.open==='menu')fill();else $('told').textContent='';$(b.dataset.open).showModal()}
+  if('close' in b.dataset)b.closest('dialog').close();
+  if(b.dataset.roll)step(+b.dataset.roll);
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,dialog')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if('123'.includes(e.key))location.hash=to(R,'abc'['123'.indexOf(e.key)]);
+  if($('roll')&&/^Arrow(Left|Right)$/.test(e.key)){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+});
+$('prev').onclick=()=>pick(-1); $('next').onclick=()=>pick(1);
+$('sea').onclick=()=>{const k=K[(K.indexOf(document.body.dataset.s)+1)%4];location.hash=to(k+'-2026')};
+$('thm').onclick=()=>{document.documentElement.dataset.theme=dark()?'light':'dark';showTheme()};
+new MutationObserver(showTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+addEventListener('hashchange',render);
+
+// Keep an unsent draft across a republish
+const hot=window.claude?.hot, ids=['v1','v2','v3','when'];
+hot?.snapshot?.(()=>({d:ids.map(i=>$(i).value),open:$('leave').open}));
+const start=d=>{render();showTheme();if(d?.d){ids.forEach((i,n)=>{if(d.d[n])$(i).value=d.d[n]});if(d.open)$('leave').showModal()}};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
