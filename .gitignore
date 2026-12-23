@@ -1,0 +1,8 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Sistema y trabajo local
+.DS_Store
+Thumbs.db
+.scratch/
