@@ -2,9 +2,40 @@
 
 Lugar público donde un grupo de amigos deja sus **Haikus**, ordenados por **Año** y **Estación**, con una web estática en GitHub Pages. Es hermano de `just-relax-and-write` y `just-relax-and-have-fun`, pero sin Retos, sorteos, recordatorios ni automatización semanal.
 
-Todavía no hay código. Antes de diseñar o escribir algo, lee `GLOSSARY.md` y los ADR de `docs/adr/`.
+Antes de diseñar o escribir algo, lee `GLOSSARY.md` y los ADR de `docs/adr/`.
 
 Todo el contenido visible (README, guías, textos de la web y mensajes de validación) está en **español**. Los **Haikus** pueden estar en cualquier idioma.
+
+## Cómo funciona
+
+```text
+haikus/<año>/<estación>/<autor>/<nombre>.txt   → un Haiku: tres líneas, UTF-8
+        │
+        ▼  scripts/build_site.py (con scripts/seasons.py)
+web/data.json                                  → catálogo generado, fuera de Git
+        │
+        ▼  web/index.html + style.css + app.js
+GitHub Pages                                   → con cada push a main
+```
+
+## Comandos
+
+```bash
+python3 scripts/preview.py                 # sirve la web en local y la regenera al recargar
+python3 -m unittest discover -s tests      # pruebas
+python3 scripts/build_site.py --strict     # validación: falla si algún Haiku no es válido
+```
+
+Cada Pull Request pasa las pruebas y la validación estricta.
+
+## Decisiones que no se ven en el código
+
+- **`web/`, no `docs/`**: se publica la carpeta entera, y `docs/` guarda los ADR.
+- **La web calcula la Estación en curso** con el reloj y los cortes del catálogo, porque solo se regenera cuando alguien deja algo. Los cortes y los nombres visibles se cambian solo en `scripts/seasons.py`.
+- **La llegada** de un **Haiku** es su entrada en `main`: la de una Pull Request es su merge. Por eso el despliegue necesita el historial completo.
+- **Un Haiku no válido no frena a los demás**: el despliegue lo deja fuera y publica el resto; quien falla es la validación de la Pull Request.
+- **Pruebas en dos puntos**, siempre desde fuera: el generador (carpeta y fecha → catálogo y errores) y, cuando exista, el bot. La web se revisa a mano, a 360 px y en escritorio, en claro y oscuro, y con teclado.
+- **Los Haikus de ejemplo viven solo en las pruebas**. Para ver la web con contenido, `preview.py --root` acepta otra carpeta con su `haikus/` y una copia de `web/`.
 
 ## Límites del proyecto
 

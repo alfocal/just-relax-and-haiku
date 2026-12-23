@@ -1,0 +1,181 @@
+@font-face {
+  font-family: "Literata";
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("fonts/literata-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Literata";
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("fonts/literata-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* The season sets the tone and the system chooses light or dark. Any pair of text and
+   background reaches 4.5:1. */
+:root {
+  color-scheme: light dark;
+  --background: Canvas;
+  --text: CanvasText;
+  --muted: CanvasText;
+  --accent: CanvasText;
+}
+
+[data-season="primavera"] {
+  --background: light-dark(#f9e4e8, #2b1a25);
+  --text: light-dark(#3a2030, #f8e3ea);
+  --muted: light-dark(#7b4f60, #c9a3b2);
+  --accent: light-dark(#a92f56, #f493b0);
+}
+
+[data-season="verano"] {
+  --background: light-dark(#d8f0e6, #0c2927);
+  --text: light-dark(#0f342d, #dcf3ea);
+  --muted: light-dark(#3d675d, #93bdb0);
+  --accent: light-dark(#00695a, #67d9bd);
+}
+
+[data-season="otono"] {
+  --background: light-dark(#fbdcb8, #2e190e);
+  --text: light-dark(#3f200e, #fbe4cd);
+  --muted: light-dark(#7e4c29, #d3a47f);
+  --accent: light-dark(#9a3408, #ff9d5c);
+}
+
+[data-season="invierno"] {
+  --background: light-dark(#f1f4fa, #121a2c);
+  --text: light-dark(#1a2540, #e7edfa);
+  --muted: light-dark(#4c5875, #a0aecb);
+  --accent: light-dark(#b01e33, #ff8b93);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.55 "Literata", Charter, Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body {
+    transition: background-color 0.5s, color 0.5s;
+  }
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+header {
+  padding: 0.6rem max(1rem, 4vw);
+}
+
+/* 44 px or more to tap on every link. */
+header a,
+nav a,
+footer a {
+  display: inline-block;
+  padding: 0.75rem 0;
+}
+
+header a {
+  text-decoration: none;
+}
+
+main {
+  flex: 1;
+  padding: 14vh 1.5rem 4vh;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 5vw, 2.75rem);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+/* Takes the focus after changing season, but it is not a control. */
+h1:focus {
+  outline: none;
+}
+
+.haikus {
+  display: grid;
+  justify-items: center;
+  gap: clamp(7rem, 24vh, 14rem);
+  padding: 16vh 0 18vh;
+}
+
+article {
+  max-width: 100%;
+  text-align: start;
+}
+
+.verses {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.6vw, 1.7rem);
+  font-weight: 350;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.author {
+  margin: 1.2rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.note {
+  max-width: 26rem;
+  margin: 12vh auto;
+  font-size: 1.2rem;
+  color: var(--muted);
+  text-wrap: balance;
+}
+
+.haikus + .note {
+  margin-top: 0;
+}
+
+nav {
+  font-size: 1.2rem;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.6rem;
+  padding: 2.5rem 1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}

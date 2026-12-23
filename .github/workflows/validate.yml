@@ -1,0 +1,25 @@
+name: Validar
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validar-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pruebas
+        run: python3 -m unittest discover -s tests
+
+      # Also when the tests fail: this is the part the author of a haiku needs to read.
+      - name: Validación estricta de los haikus
+        if: ${{ !cancelled() }}
+        run: python3 scripts/build_site.py --strict
