@@ -1,3 +1,6 @@
+# Generado por scripts/build_site.py
+web/data.json
+
 # Python
 __pycache__/
 *.py[cod]

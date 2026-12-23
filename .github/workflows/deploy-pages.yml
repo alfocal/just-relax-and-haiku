@@ -1,0 +1,55 @@
+name: Desplegar la web
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The arrival of each haiku comes from the whole history.
+          fetch-depth: 0
+
+      - name: Generar el catálogo
+        run: python3 scripts/build_site.py
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  # On its own job, so that running it again does not upload the artifact twice.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      # GitHub sometimes needs a moment to list an artifact that was just uploaded.
+      - name: Esperar antes del segundo intento
+        if: steps.first.outcome == 'failure'
+        run: sleep 30
+
+      - name: Desplegar en GitHub Pages (segundo intento)
+        id: second
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5
