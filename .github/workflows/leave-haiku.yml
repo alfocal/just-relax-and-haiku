@@ -8,8 +8,9 @@ on:
 
 permissions: {}
 
-# One run at a time per issue. The one that waits reads the issue as it is by then.
-# Labels wait apart: GitHub keeps only the last run that waits, and an edit would drop an approval.
+# One run at a time per issue for its edits: the one that waits reads the issue as it is by then.
+# Labels go apart, and may overlap with them: GitHub keeps only the last run that waits, and an edit
+# would drop an approval.
 concurrency:
   group: leave-haiku-${{ github.event.issue.number }}-${{ github.event.label.name }}
   cancel-in-progress: false
@@ -92,11 +93,13 @@ jobs:
         env:
           STATUS: ${{ steps.leave.outputs.status }}
         run: |
-          # That it is pending is said only once, no matter how often the issue is edited.
+          # That it is pending is said only once, no matter how often the issue is edited, and never
+          # after an approval that came meanwhile.
           if [ "$STATUS" = pending ]; then
+            state=$(gh api "repos/$GH_REPO/issues/$ISSUE" --jq .state)
             said=$(gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments" --jq \
               '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- pending -->"))) | .id')
-            if [ -n "$said" ]; then
+            if [ -n "$said" ] || [ "$state" != open ]; then
               exit 0
             fi
           fi
