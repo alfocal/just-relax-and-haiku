@@ -1,0 +1,94 @@
+name: Dejar un haiku
+
+# Editing an issue that still needs a fix tries again.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+# One run at a time per issue. The one that waits reads the issue as it is by then.
+concurrency:
+  group: leave-haiku-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  leave:
+    if: github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'haiku')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      status: ${{ steps.leave.outputs.status }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          # The bot looks in the history for what this issue may have left already.
+          fetch-depth: 0
+
+      # Anyone can write an issue. Its text goes from file to file: never inside a command or in the log.
+      - name: Leer la issue
+        run: gh api "repos/$GH_REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+
+      - name: Dejar el haiku en su estación
+        id: leave
+        run: |
+          result="$RUNNER_TEMP/result.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            # If something else reached main first, all starts again from there: the name may be taken now.
+            git fetch --quiet origin main
+            git reset --quiet --hard FETCH_HEAD
+            python3 scripts/leave_haiku.py "$RUNNER_TEMP/issue.json" > "$result"
+            status=$(jq -r .status "$result")
+            if [ "$status" = published ]; then
+              git add haikus
+              # Nothing to commit if an earlier run left it and broke before the end.
+              if ! git diff --cached --quiet; then
+                git commit --quiet -m "$(jq -r .commit "$result")"
+                if ! git push --quiet origin HEAD:main; then
+                  sleep $((attempt * 3))
+                  continue
+                fi
+              fi
+            fi
+            jq -r .message "$result" > "$RUNNER_TEMP/message.md"
+            echo "Resultado: $status"
+            echo "status=$status" >> "$GITHUB_OUTPUT"
+            exit 0
+          done
+          echo "::error::No se ha podido subir el haiku a main."
+          exit 1
+
+      - name: Responder
+        if: steps.leave.outputs.status == 'published' || steps.leave.outputs.status == 'needs-fix'
+        run: gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/message.md"
+
+      - name: Cerrar la issue
+        if: steps.leave.outputs.status == 'published'
+        run: gh issue close "$ISSUE" --reason completed
+
+      # The issue is still open, and trying again does not leave the haiku twice.
+      - name: Avisar de un fallo que no es del autor
+        if: failure()
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE" --body "Algo ha fallado al dejar tu haiku, y no es cosa tuya. Edita esta issue para volver a intentarlo. Si se repite, aquí está el detalle para quien cuida el repositorio: $RUN"
+
+  # A push with the token of a workflow does not start the others, so this one calls the deployment.
+  deploy:
+    needs: leave
+    if: ${{ !cancelled() && needs.leave.outputs.status == 'published' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml

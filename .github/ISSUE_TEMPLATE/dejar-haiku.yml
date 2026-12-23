@@ -1,0 +1,38 @@
+# The web fills the fields by their `id` (web/index.html) and scripts/leave_haiku.py reads
+# them by their `label`, in this order.
+name: Dejar un haiku
+description: Tres versos y la estación en que los escribiste.
+title: "Dejar un haiku"
+labels: [haiku]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Revisa los tres versos y confirma. Un bot lo coloca en su estación y te responde aquí mismo.
+
+        **Tu haiku será público.** Si algún día lo retiras, dejará de verse en la web, pero seguirá en esta issue y en el historial de Git.
+  - type: input
+    id: verso-1
+    attributes:
+      label: Primer verso
+    validations:
+      required: true
+  - type: input
+    id: verso-2
+    attributes:
+      label: Segundo verso
+    validations:
+      required: true
+  - type: input
+    id: verso-3
+    attributes:
+      label: Tercer verso
+    validations:
+      required: true
+  - type: input
+    id: estacion
+    attributes:
+      label: Estación
+      description: La estación en que lo escribiste, como «Otoño 2026» o «Invierno 2026–27». Si la dejas vacía, es la de ahora.
+    validations:
+      required: false

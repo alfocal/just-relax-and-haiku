@@ -1,6 +1,8 @@
 // Draws the season of the address, or the one in progress. Verses are only ever set as text.
 
 const main = document.querySelector("main");
+const leaveButton = document.querySelector("#leave");
+const leaveDialog = document.querySelector("dialog");
 let catalog;
 
 function element(tag, properties, ...children) {
@@ -75,11 +77,30 @@ function draw() {
   );
 }
 
+/** Names of the seasons to choose from, starting with the one in progress: a lifetime of old notebooks. */
+function pastSeasonNames() {
+  const current = currentSeason();
+  const years = Array.from({ length: 100 }, (_, ago) => current.year - ago);
+  return years
+    .flatMap((year) => catalog.cuts.map(({ season }) => ({ year, season })).reverse())
+    .filter((season) => rank(season) <= rank(current))
+    .map(seasonName);
+}
+
+leaveButton.addEventListener("click", () => {
+  const seasons = leaveDialog.querySelector("select");
+  const names = pastSeasonNames();
+  // Filled again only if the season has changed, to keep what was chosen before closing.
+  if (seasons.options[0]?.text !== names[0]) seasons.replaceChildren(...names.map((name) => new Option(name)));
+  leaveDialog.showModal();
+});
+
 try {
   const response = await fetch("data.json", { cache: "no-cache" });
   if (!response.ok) throw new Error(`data.json: ${response.status}`);
   catalog = await response.json();
   draw();
+  leaveButton.hidden = false;
   addEventListener("hashchange", () => {
     draw();
     // Reading goes on from the title of the new season, also with a keyboard or a screen reader.

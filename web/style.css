@@ -56,6 +56,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -84,22 +88,48 @@ a {
   text-underline-offset: 4px;
 }
 
-a:hover {
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+a:hover,
+.link:hover {
   color: var(--accent);
 }
 
-a:focus-visible {
+:is(a, button, input, select):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 4px;
 }
 
 header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.6rem;
   padding: 0.6rem max(1rem, 4vw);
 }
 
-/* 44 px or more to tap on every link. */
+/* 44 px or more to tap on every link and button. */
 header a,
+header .link,
 nav a,
 footer a {
   display: inline-block;
@@ -178,4 +208,81 @@ footer {
   padding: 2.5rem 1rem;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+dialog {
+  width: min(100vw - 2rem, 30rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  box-shadow: 0 1rem 4rem rgb(0 0 0 / 0.4);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+label {
+  display: block;
+  margin-top: 1.1rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+label :is(input, select) {
+  display: block;
+  width: 100%;
+  height: 3rem;
+  margin-top: 0.2rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--muted);
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.15rem;
+  color: var(--text);
+}
+
+/* So that the ring does not cover the name of the field. */
+label :is(input, select):focus-visible {
+  outline-offset: 0;
+}
+
+option {
+  background: Canvas;
+  color: CanvasText;
+}
+
+dialog p {
+  margin: 1.1rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  margin-top: 1.5rem;
+}
+
+.actions button {
+  min-height: 2.75rem;
+}
+
+.primary {
+  padding: 0 1.6rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--background);
 }
